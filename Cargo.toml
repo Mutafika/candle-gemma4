@@ -1,0 +1,27 @@
+[package]
+name = "candle-gemma4"
+version = "0.1.0"
+edition = "2024"
+description = "Quantized Gemma 4 (E-series, e.g. E4B) GGUF inference for candle — Metal-ready, memory-frugal PLE (per-layer-embeddings)."
+license = "MIT"
+repository = "https://github.com/mutafika/candle-gemma4"
+keywords = ["candle", "gemma", "gemma4", "llm", "metal"]
+readme = "README.md"
+
+[dependencies]
+candle-core = "0.10"
+candle-nn = "0.10"
+candle-transformers = "0.10"
+tokenizers = "0.21"
+half = "2"
+
+[features]
+default = []
+# Apple GPU (Metal). Forwards to candle's metal backend.
+metal = ["candle-core/metal", "candle-nn/metal", "candle-transformers/metal"]
+# NVIDIA GPU (CUDA).
+cuda = ["candle-core/cuda", "candle-nn/cuda", "candle-transformers/cuda"]
+
+[[example]]
+name = "chat"
+path = "examples/chat.rs"
