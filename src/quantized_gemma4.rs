@@ -487,7 +487,10 @@ impl ModelWeights {
         Ok(out)
     }
 
-    pub fn forward(&mut self, x: &Tensor, index_pos: usize) -> Result<Tensor> {
+    /// Hidden states for **every** position, `[b, seq, dim]`, just before the final
+    /// RMSNorm + lm_head. Shared body of [`forward`](Self::forward) and
+    /// [`forward_all`](Self::forward_all).
+    fn hidden_states(&mut self, x: &Tensor, index_pos: usize) -> Result<Tensor> {
         let (b_sz, seq_len) = x.dims2()?;
         let tokens: Vec<u32> = x.i(0)?.to_vec1::<u32>()?;
 
@@ -603,13 +606,36 @@ impl ModelWeights {
             h = cur;
         }
 
-        let h = h.i((.., seq_len - 1, ..))?;
-        let h = self.norm.forward(&h)?;
+        Ok(h)
+    }
+
+    /// Final RMSNorm + lm_head + optional logit soft-cap, applied to whatever positions `h`
+    /// carries (`[.., dim]` → `[.., vocab]`).
+    fn head(&self, h: &Tensor) -> Result<Tensor> {
+        let h = self.norm.forward(h)?;
         let mut logits = self.output.forward(&h)?;
         if let Some(cap) = self.final_logit_softcap {
             logits = ((logits / cap)?.tanh()? * cap)?;
         }
         Ok(logits)
+    }
+
+    /// Logits for the **last** position only, `[b, vocab]`. This is the generation path:
+    /// it advances the KV cache (incremental decode when `index_pos > 0`).
+    pub fn forward(&mut self, x: &Tensor, index_pos: usize) -> Result<Tensor> {
+        let h = self.hidden_states(x, index_pos)?;
+        let seq_len = h.dim(1)?;
+        let h = h.i((.., seq_len - 1, ..))?;
+        self.head(&h)
+    }
+
+    /// Logits for **every** position, `[b, seq, vocab]` — for teacher-forced perplexity and
+    /// logit-level parity checks. Call with `index_pos = 0` (full-sequence prefill); this is a
+    /// one-shot evaluation path and is not meant to be interleaved with the incremental
+    /// KV-cache generation done by [`forward`](Self::forward).
+    pub fn forward_all(&mut self, x: &Tensor, index_pos: usize) -> Result<Tensor> {
+        let h = self.hidden_states(x, index_pos)?;
+        self.head(&h)
     }
 }
 

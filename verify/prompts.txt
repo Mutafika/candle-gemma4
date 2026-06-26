@@ -1,0 +1,5 @@
+The capital of France is
+日本の首都は
+Once upon a time, there was a
+The three primary colors are
+def fibonacci(n):
