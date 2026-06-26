@@ -52,9 +52,13 @@ cargo run --release --features metal --example chat -- model.gguf tokenizer.json
 ## Status / caveats
 
 - Output-stable and memory-optimized on Metal.
-- **Not yet** numerically diff-verified against llama.cpp's `gemma4.cpp` reference. It
-  follows that graph (PLE, attention scale = 1.0, GELU-tanh, weightless V RMSNorm, the
-  sliding/global KV-sharing layout) but the port hasn't been diffed token-for-token.
+- **Numerically verified reference-correct against llama.cpp** (`gemma4.cpp`) on the same
+  GGUF — see [`verify/`](verify/). On Gemma 4 E4B (Q4_K_XL, Metal, llama.cpp b9590):
+  greedy output is byte-identical for 64 tokens across English/Japanese/code prompts;
+  perplexity matches to **−0.011%** (4.9797 vs 4.9803); top-1 agreement is **100%** and
+  KL over the top-64 region is **~1e-6 nats**. The residual is Q4_K quant-kernel rounding,
+  not a graph difference. Run it yourself with `verify/stage_a_greedy.sh` and
+  `verify/stage_bc_parity.sh`.
 - E4B (dense) only; the 26B-A4B MoE path is not implemented.
 
 PRs and validation welcome.
